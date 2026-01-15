@@ -12,6 +12,25 @@ st.set_page_config(page_title="Agent Commander", page_icon="🤖", layout="cente
 st.title("🤖 Social Media Agent Commander")
 st.markdown("---")
 
+# --- CONFIGURATION ---
+LOCAL_API_URL = "http://127.0.0.1:8000"
+
+st.subheader("Authentication")
+with st.expander("🔑 Facebook Login & Cookies"):
+    st.info("Click below to open a browser window on the server/laptop. Log in manually, and the system will auto-save your cookies.")
+    if st.button("Login to Facebook"):
+        with st.spinner("Opening browser for login..."):
+            try:
+                # Call local API to trigger login flow
+                resp = requests.post(f"{LOCAL_API_URL}/login")
+                if resp.status_code == 200:
+                    st.success("✅ Cookies Saved Successfully!")
+                    st.json(resp.json())
+                else:
+                    st.error(f"❌ Login Failed: {resp.text}")
+            except Exception as e:
+                st.error(f"🚨 Could not connect to local server: {e}")
+
 # --- INPUT SECTION ---
 st.subheader("Target Configuration")
 
