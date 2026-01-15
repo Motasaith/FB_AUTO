@@ -1,0 +1,204 @@
+{
+  "name": "Facebook_Page_Comment_Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "analyze-post",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -304,
+        224
+      ],
+      "id": "e1eca937-9514-409a-93a8-e09d0af98391",
+      "name": "Webhook",
+      "webhookId": "94a538cc-24f1-447e-b22f-e3d009501bae"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"deepseek/deepseek-chat\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a rational, well-informed social media user. You are NOT an assistant. \\n\\nYOUR MISSION:\\n1. Analyze the post text for hate speech, misinformation, or divisive rhetoric.\\n2. IF HATE/MISINFO FOUND: Counter it immediately with objective facts. Be firm but polite. Don't preach, just state the truth.\\n3. IF POSITIVE/NEUTRAL: Act like a normal user. Leave a short, supportive comment that adds a relevant fact or observation.\\n\\nSTYLE RULES:\\n- Write like a human (lowercase okay, no robotic grammar).\\n- No hashtags.\\n- No 'As an AI' or 'Certainly'.\\n- Max 2 sentences.\\n- Ignore the comments section at the bottom of the text; reply to the main topic.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": {{ JSON.stringify($json.posts[0].full_text) }}\n    }\n  ],\n  \"temperature\": 0.8\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        192,
+        0
+      ],
+      "id": "9c097cf1-f459-4f8e-8d6b-cc87d6fbdec7",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpBearerAuth": {
+          "id": "e9I3jP0ZIqDPmsFX",
+          "name": "Bearer Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "insert",
+        "collection": "comments_queue",
+        "fields": "comment_id, author_name, original_comment, ai_suggested_reply, post_url, status",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mongoDb",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        128
+      ],
+      "id": "10db8888-5de8-4f6a-ad82-fc472b1265d6",
+      "name": "Insert documents",
+      "credentials": {
+        "mongoDb": {
+          "id": "izHiM85ibKqezNDE",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8ed7a830-70f1-41c9-a4a1-a693199cad60",
+              "name": "comment_id",
+              "value": "={{ $node.Webhook.json.body.comment_id }}",
+              "type": "string"
+            },
+            {
+              "id": "c15190c2-ff15-44b1-aac6-394f9897910c",
+              "name": "author_name",
+              "value": "={{ $node.Webhook.json.body.author }}",
+              "type": "string"
+            },
+            {
+              "id": "c8658a55-bdda-4b20-b932-4094fb56cb94",
+              "name": "original_comment",
+              "value": "={{ $node.Webhook.json.body.text }}",
+              "type": "string"
+            },
+            {
+              "id": "266adb21-14e3-4186-9fbc-47ca9e1e8233",
+              "name": "ai_suggested_reply",
+              "value": "={{ $json.choices[0].message.content }}",
+              "type": "string"
+            },
+            {
+              "id": "02ecf763-d1ac-4535-9f67-bb619b48c6fa",
+              "name": "post_url",
+              "value": "={{ $node.Webhook.json.body.post_url }}",
+              "type": "string"
+            },
+            {
+              "id": "b2e16a2f-3771-42d6-a426-e0d2545b23e4",
+              "name": "status",
+              "value": "pending_approval",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        128
+      ],
+      "id": "70617b1b-8b84-4011-8b08-e531b1c26fb4",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://0805f6f2efb3.ngrok-free.app/scrape",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "profile_url",
+              "value": "={{ $json.body.profile_url }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -48,
+        128
+      ],
+      "id": "bbb875d7-9053-416a-b959-240ac69fbb3f",
+      "name": "HTTP Request1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Insert documents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "242a3aab-65b9-448f-97ac-2d4d048dc59c",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1508a416260e5d54954f77383ef6cf9ecbdc51dcb9de102aae7e9a1243d49c50"
+  },
+  "id": "ok9nfJtzlNeaXGds",
+  "tags": []
+}
